@@ -2,7 +2,7 @@
 
 This document records the retained standalone ownership boundary for `Icod.CommandFramework` after the original extraction from `Icod.CoreUtils`.
 
-Beginning with 2.0.0, one-time compatibility material and migration-only scaffolding are no longer part of the repository. The current tree contains only infrastructure that remains owned and maintained by `Icod.CommandFramework`.
+Version 2.0.0 removed the original migration scaffolding. Version 3.0.0 removes the regular expression engine without type forwarding. See [Upgrading from 2.x](README.md#upgrading-from-2x) for the direct package reference and assembly alias.
 
 ## Standalone repository shape
 
@@ -30,7 +30,6 @@ The following source areas remain complete command-neutral framework areas:
 - `Diagnostics`
 - `IO`
 - `Records`
-- `RegularExpressions`
 - `Temporary`
 - `Text`
 
@@ -45,7 +44,7 @@ These areas belong in the framework because they provide reusable mechanism rath
 
 Command-family and suite-specific policy remains outside `Icod.CommandFramework`. A feature belongs here only when its semantics are command-neutral and independently reusable by unrelated consumers.
 
-That boundary is intentionally stricter in 2.0.0 than it was during the original extraction. Historical migration convenience is no longer a reason to retain an API.
+The framework owns pathname globbing and text decoding. [Icod.Expressions](https://github.com/uniblab/Icod.Expressions) owns regular expression parsing, matching, tests, and benchmarks. CommandFramework has no dependency on it.
 
 ## Tests
 
@@ -68,18 +67,14 @@ Current production source must not depend on suite-specific libraries such as `I
 The package follows the established `Icod.Path` conventions:
 
 - `net10.0`, C# 13
-- `2.0.0`
+- `3.0.0`
 - LGPL-3.0-or-later
 - deterministic builds
 - XML documentation
 - symbol package (`snupkg`)
 - package README and icon
 - repository publishing metadata
-- dependency on published `Icod.Path` `1.0.0`
-
-The package/repository description is:
-
-> Cross-platform .NET command infrastructure for argument parsing, diagnostics, byte-oriented streaming, filesystem operations, records, regular expressions, temporary storage, and text.
+- dependency on published `Icod.Path` `1.1.0`
 
 ## Current development workflow
 

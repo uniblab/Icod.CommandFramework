@@ -57,7 +57,7 @@ public sealed class TextLine {
 		return result;
 	}
 
-	/// <summary>Creates a managed string suitable for classification and regular-expression matching.</summary>
+	/// <summary>Decodes the line content without the terminating line feed.</summary>
 	/// <returns>A string containing decoded scalars and one Latin-1 code point for each opaque byte.</returns>
 	/// <remarks>
 	/// The returned value is a decision surface, not a replacement serialization. Use

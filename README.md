@@ -2,36 +2,14 @@
 
 **Cross-platform .NET infrastructure for building serious command-line tools.**
 
-`Icod.CommandFramework` provides the reusable machinery that tends to sit underneath Unix-style command-line programs: option parsing, deterministic diagnostics, byte-oriented streaming, record processing, filesystem capabilities and mutation, secure temporary objects, text/display-width handling, and managed GNU/POSIX regular expressions.
+`Icod.CommandFramework` provides option parsing, diagnostics, byte-oriented streaming, record processing, filesystem operations, pathname globbing, secure temporary objects, Unicode text processing, and display-width calculation for Unix-style command-line programs.
 
 It is intended for applications that need more than a thin wrapper around `System.Console` and `System.IO`—especially tools that must behave predictably across Windows, Linux, and macOS while preserving Unix/POSIX semantics where those semantics matter.
 
 The library originated as the command-neutral infrastructure developed while porting GNU Coreutils and related Unix utilities to C#. It is now a standalone package so unrelated command suites and applications can reuse the same tested foundation without depending on `Icod.CoreUtils`.
 
-> [!NOTE]
-> **2.2.1 reduces byte-mode GNU/POSIX regular-expression preparation memory.**
-> The public immutable prepared-input API and matching semantics are unchanged. Physical
-> reference-host validation measured managed allocation for a 1 MiB byte-mode prepared
-> input falling from about 19.01 MiB to 10.00 MiB per preparation, a 47.36% reduction,
-> while construction time also improved materially. UTF-8 decoding is intentionally
-> unchanged.
->
-> **2.2.0 added the public immutable prepared-input regular-expression surface.**
-> `RegularExpressionPreparedByteInput` allows one authoritative byte record to be
-> prepared once and reused safely across repeated matches, including concurrent matches,
-> without exposing mutable matcher state.
->
-> **2.1.0 adds canonical pathname globbing.** `FileSystem.Traversal.PathnameExpander`
-> now provides the authoritative expansion engine, including `*`, `?`, recursive
-> `**`, character classes, deterministic ordering, structured expansion issues,
-> and command-oriented `ExpandOperandsAsync`. Pathname grammar comes from
-> `Icod.Path 1.1.0`, while the synchronous `IO.PathnameExpander` remains available
-> as a compatibility facade.
->
 > [!IMPORTANT]
-> **2.0.0 was a breaking release.** Deprecated compatibility surfaces maintained
-> only for migration were removed. The package contains only APIs owned by the
-> command-neutral framework itself.
+> **3.0.0 removes the regular expression engine.** Programs that use GNU or POSIX regular expressions must reference [Icod.Expressions](https://www.nuget.org/packages/Icod.Expressions/1.0.0) directly and rebuild. See [Upgrading from 2.x](#upgrading-from-2x).
 
 ## Why use it?
 
@@ -41,9 +19,8 @@ A nontrivial CLI may need to answer questions such as:
 
 - Is this option a clustered short option, an abbreviated long option, an operand, or a syntax error?
 - Can I process an arbitrarily large NUL-delimited record without buffering the whole record?
-- Can I preserve malformed input bytes while still making Unicode-aware width or matching decisions?
+- Can I preserve malformed input bytes while still making Unicode-aware classification and width decisions?
 - Does this platform support the filesystem operation I need, or only an approximation?
-- How do I implement GNU/POSIX BRE or ERE semantics when `System.Text.RegularExpressions` intentionally implements a different regular-expression language and matching model?
 - How do I create a temporary file or directory without introducing a predictable-name race?
 
 `Icod.CommandFramework` exists to make those problems reusable infrastructure rather than something every command has to solve again.
@@ -52,7 +29,7 @@ A nontrivial CLI may need to answer questions such as:
 
 **Deterministic behavior.** Expected syntax, platform, and I/O failures are represented through stable results and diagnostics instead of being left to incidental exception text.
 
-**Byte fidelity.** Many Unix tools operate on bytes and records, not merely .NET strings. The framework contains byte-preserving readers, record models, delimiters, and matching surfaces for programs that cannot silently normalize their input.
+**Byte fidelity.** Many Unix tools operate on bytes and records, not merely .NET strings. The framework contains byte-preserving readers, record models, and delimiters for programs that cannot silently normalize their input.
 
 **Bounded streaming.** Large files, pipes, and records should not require whole-input buffering. Streaming and segmented APIs are used where input size may be unbounded.
 
@@ -76,7 +53,6 @@ The package is organized into focused namespaces. Most areas also contain a loca
 | `Icod.CommandFramework.FileSystem` | Filesystem capability discovery, metadata, canonical pathname-pattern expansion and traversal, POSIX mode vocabulary, mutation, recursive mutation, and transactional replacement through reusable system/provider boundaries. |
 | `Icod.CommandFramework.Platform` | Cross-platform feature/result contracts, user/group and current-identity services, security-context capability checks, and SELinux integration where available. |
 | `Icod.CommandFramework.Text` | Byte-preserving text units and logical lines, malformed-encoding policy, locale classification, Unicode display width, display-column tracking, and explicit/recurring tab-stop models. |
-| `Icod.CommandFramework.RegularExpressions` | Fully managed GNU Basic, GNU Extended, and GNU Emacs regular-expression profiles with POSIX/GNU leftmost-longest matching, captures, locale-aware character classes, cancellation/resource limits, exact byte-coordinate matching, and immutable prepared byte input for repeated searches. |
 | `Icod.CommandFramework.Temporary` | Cryptographically strong temporary-name generation, exclusive file/directory creation, template handling, collision reporting, and disposable temporary workspaces. |
 
 ### Command-line parsing
@@ -138,16 +114,6 @@ This is useful for formatting, columnar output, folding, alignment, and other to
 
 See [`src/Text/README.md`](src/Text/README.md).
 
-### GNU/POSIX regular expressions
-
-The regular-expression layer is intentionally **not** a source-to-source translation into `System.Text.RegularExpressions`.
-
-GNU Basic Regular Expressions, Extended Regular Expressions, and the GNU Emacs profile have syntax and matching rules that differ materially from .NET regexes. In particular, POSIX/GNU leftmost-longest selection, capture behavior, locale-aware bracket classes, byte-oriented matching, malformed-input handling, and GNU compatibility rules cannot be reproduced reliably by changing a few metacharacters and handing the result to `Regex`.
-
-`Icod.CommandFramework.RegularExpressions` therefore contains a managed parser and matcher with explicit GNU/POSIX profiles. It can match .NET strings using UTF-16 coordinates or authoritative byte input using exact source-byte offsets. For repeated searches over the same authoritative byte record, `RegularExpressionPreparedByteInput` snapshots and prepares the record once, after which the prepared object may be reused safely across matches.
-
-See [`src/RegularExpressions/README.md`](src/RegularExpressions/README.md).
-
 ### Secure temporary objects
 
 Temporary-name generation is security-sensitive when a program creates files on behalf of a user or operates in shared directories.
@@ -180,8 +146,7 @@ The library supplies mechanisms that can be shared safely. Programs built on it 
 - file, text, archive, and data-processing utilities;
 - applications that consume large streams or byte-delimited data;
 - testable CLI engines that should not read directly from global console/environment state;
-- tools that need explicit platform capability reporting rather than optimistic emulation;
-- software that needs GNU/POSIX regular-expression behavior rather than .NET regex behavior.
+- tools that need explicit platform capability reporting.
 
 For a small application that only needs a few switches and writes ordinary text to `Console.Out`, a smaller CLI package may be a better fit. This framework earns its keep when platform behavior, byte fidelity, streaming, or Unix compatibility become part of the program's contract.
 
@@ -222,6 +187,46 @@ dotnet add package Icod.CommandFramework --prerelease
 
 Then import only the namespaces needed by the command or library you are building.
 
+## Upgrading from 2.x
+
+Version 3.0.0 removes the types in `Icod.CommandFramework.RegularExpressions` from the framework assembly. There is no type forwarding or transitive dependency on Expressions. Pathname patterns, glob expansion, delimiters, text readers, and locale providers remain available without any new package.
+
+If you use GNU Basic, GNU Extended, GNU Emacs, or prepared regular expression inputs, add a direct reference to `Icod.Expressions` and rebuild every project that uses those types. The compatibility APIs keep the `Icod.CommandFramework.RegularExpressions` namespace in the new assembly. If a library exposes these types in public signatures, rebuild its callers too. If a dependency still expects the old regex types, stay on CommandFramework 2.x until you can upgrade it.
+
+Both packages define `Icod.CommandFramework.Text.TextDecodingMode` and `Icod.CommandFramework.Text.InvalidEncodingPolicy`. If your code names either enum, give the Expressions reference an assembly alias to distinguish the types.
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Icod.CommandFramework" Version="3.0.0" />
+  <PackageReference Include="Icod.Expressions" Version="1.0.0" Aliases="Expressions" />
+</ItemGroup>
+```
+
+```csharp
+extern alias Expressions;
+
+using System;
+using System.IO;
+using Icod.CommandFramework.Text;
+using Expressions::Icod.CommandFramework.RegularExpressions;
+using RegexText = Expressions::Icod.CommandFramework.Text;
+
+using var source = new MemoryStream( "part-42\n"u8.ToArray() );
+var units = new TextUnitReader( source, TextDecodingMode.Bytes );
+var lines = new TextLineReader( units );
+var input = new RegularExpressionInputOptions {
+    DecodingMode = RegexText.TextDecodingMode.Bytes,
+    InvalidEncodingPolicy = RegexText.InvalidEncodingPolicy.PreserveBytes
+};
+var pattern = GnuBasicRegularExpressionProvider.Default.Compile( "^part-" );
+if ( pattern.Expression is { } expression && lines.Read() is { } line ) {
+    var result = expression.Match( line.ToByteArray( includeLineFeed: false ), input );
+    Console.WriteLine( result.IsMatch ); // True
+}
+```
+
+The reader and matcher each use their own byte mode. The matcher searches the original line bytes without the final line feed. See the [Expressions documentation](https://github.com/uniblab/Icod.Expressions#readme) for grammar selection and matching examples.
+
 ## Design philosophy
 
 The framework follows a few rules that are especially important for command-line software:
@@ -249,7 +254,6 @@ src/
     IO/
     Platform/
     Records/
-    RegularExpressions/
     Temporary/
     Text/
 tests/
@@ -270,7 +274,7 @@ Release builds treat compiler warnings as errors except for missing XML document
 
 The framework was extracted from the shared infrastructure developed for `Icod.CoreUtils`, a managed C# implementation of GNU Coreutils plus related Unix utilities. During that work, functionality used by multiple command families was deliberately separated from command-specific engines.
 
-That history matters because these APIs were not designed only from hypothetical abstractions: they were exercised against concrete requirements involving GNU-style option parsing, byte-oriented pipelines, filesystem edge cases, regular-expression compatibility, and cross-platform tests.
+That history matters because these APIs were not designed only from hypothetical abstractions: they were exercised against concrete requirements involving GNU-style option parsing, byte-oriented pipelines, filesystem edge cases, and cross-platform tests.
 
 The standalone package exists so that infrastructure can now be used independently.
 
