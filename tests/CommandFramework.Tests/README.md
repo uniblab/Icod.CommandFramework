@@ -3,8 +3,9 @@
 `Icod.CommandFramework.Tests` verifies only APIs and mechanisms that remain
 owned by `Icod.CommandFramework`.
 
-Only tests for production subsystems retained by the 2.0.0 package remain in
-this repository.
+The assembly boundary test checks that CommandFramework neither defines nor
+forwards the former regular expression types and has no assembly reference to
+`Icod.Expressions`. Engine tests live in [Icod.Expressions](https://github.com/uniblab/Icod.Expressions/tree/main/tests).
 
 ## Layout
 
